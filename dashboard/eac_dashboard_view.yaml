@@ -1,0 +1,541 @@
+# =============================================================================
+# EAC Smart Meter Dashboard View — Home Assistant (Lovelace, Sections view)
+# =============================================================================
+# Paste this into a new Dashboard view via Settings -> Dashboards -> your
+# dashboard -> Edit -> (three dots) -> Raw configuration editor (or add as a
+# new "view" inside an existing sections-type dashboard).
+#
+# REQUIRED custom cards (install via HACS -> Frontend, then reload/clear
+# browser cache before this view will render):
+#   - power-flow-card-plus
+#   - mushroom (mushroom-template-card, etc.)
+#   - card-mod (used for the tile text-wrapping/overflow tweaks below)
+#
+# REQUIRED: adjust every entity_id below to match YOUR own installation.
+# This view was built against:
+#   - A Landis+Gyr E450 meter read via ESPHome (entities prefixed
+#     landis_gyr_e450_ / landis_test_node_) — rename to your own device's
+#     entity prefix, found under Settings -> Devices & Services -> Entities
+#   - A SolarEdge inverter (sensor.solaredge_ac_power) — replace with your
+#     own solar production sensor, or delete the `solar:` block entirely
+#     if you don't have PV
+#   - A whole-house live power sensor (sensor.house_power_consumption_live)
+#     — replace with your own, or remove the `home:` block
+#   - The eac_cost_tracker.yaml package in ../packages/ of this repo, for
+#     the "Cost This Period" tile at the bottom of this view
+#
+# The voltage/current/frequency/power-factor thresholds in the icon_color
+# templates below (e.g. 207-253V, 36A, 49-51Hz) are generic mains-safety
+# reference ranges, not personal data — adjust them to your own utility's
+# nominal supply values if they differ.
+# =============================================================================
+views:
+  - type: sections
+    sections:
+      - cards:
+          - type: heading
+            heading: Live Power Flow
+          - type: custom:power-flow-card-plus
+            entities:
+              grid:
+                entity:
+                  consumption: sensor.landis_gyr_e450_grid_power_import
+                  production: sensor.landis_gyr_e450_grid_power_export
+                display_state: one_way
+                name: Provider Grid
+              solar:
+                entity: sensor.solaredge_ac_power
+                name: Solar PV
+                display_zero_state: true
+              home:
+                entity: sensor.house_power_consumption_live
+                name: House Load
+            clickable_entities: true
+            display_style: expanded
+      - cards:
+          - type: heading
+            heading: Meter Readings
+            heading_style: title
+          - type: tile
+            entity: sensor.landis_gyr_e450_meter_device_id
+            name: Device ID
+            icon: mdi:identifier
+            card_mod:
+              style:
+                .: |
+                  :host {
+                    overflow: visible !important;
+                  }
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+                ha-tile-info$: |
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+          - type: tile
+            entity: sensor.landis_gyr_e450_meter_serial_number
+            name: Serial Number
+            icon: mdi:barcode
+            card_mod:
+              style:
+                .: |
+                  :host {
+                    overflow: visible !important;
+                  }
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+                ha-tile-info$: |
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+          - type: tile
+            entity: binary_sensor.landis_gyr_e450_meter_breaker
+            name: Breaker Status
+            icon: mdi:square-wave
+            card_mod:
+              style:
+                .: |
+                  :host {
+                    overflow: visible !important;
+                  }
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+                ha-tile-info$: |
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+          - type: tile
+            entity: sensor.landis_gyr_e450_active_tariff
+            name: Active Tariff
+            icon: mdi:label-outline
+            card_mod:
+              style:
+                .: |
+                  :host {
+                    overflow: visible !important;
+                  }
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+                ha-tile-info$: |
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+          - type: tile
+            entity: sensor.landis_gyr_e450_grid_power_import
+            name: Active Power Import
+            icon: mdi:transmission-tower-export
+            card_mod:
+              style:
+                .: |
+                  :host {
+                    overflow: visible !important;
+                  }
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+                ha-tile-info$: |
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+          - type: tile
+            entity: sensor.landis_gyr_e450_grid_power_export
+            name: Active Power Export
+            icon: mdi:transmission-tower-import
+            card_mod:
+              style:
+                .: |
+                  :host {
+                    overflow: visible !important;
+                  }
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+                ha-tile-info$: |
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+          - type: custom:mushroom-template-card
+            entity: sensor.landis_test_node_reactive_power_import
+            primary: Reactive Power Import
+            secondary: >-
+              {{
+              states('sensor.landis_test_node_reactive_power_import')|float(0)|round(1)
+              }} var
+            icon: mdi:flash-outline
+            icon_color: >-
+              {% set rp =
+              states('sensor.landis_test_node_reactive_power_import')|float(0) |
+              abs %} {{ 'red' if rp > 20 else ('orange' if rp > 5 else 'blue')
+              }}
+            tap_action:
+              action: more-info
+            card_mod:
+              style:
+                .: |
+                  :host {
+                    overflow: visible !important;
+                  }
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+          - type: custom:mushroom-template-card
+            entity: sensor.landis_test_node_reactive_power_export
+            primary: Reactive Power Export
+            secondary: >-
+              {{
+              states('sensor.landis_test_node_reactive_power_export')|float(0)|round(1)
+              }} var
+            icon: mdi:flash-outline
+            icon_color: >-
+              {% set rp =
+              states('sensor.landis_test_node_reactive_power_export')|float(0) |
+              abs %} {{ 'red' if rp > 20 else ('orange' if rp > 5 else 'blue')
+              }}
+            tap_action:
+              action: more-info
+            card_mod:
+              style:
+                .: |
+                  :host {
+                    overflow: visible !important;
+                  }
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+          - type: custom:mushroom-template-card
+            entity: sensor.landis_test_node_voltage_l1
+            primary: Voltage
+            secondary: >-
+              {{ states('sensor.landis_test_node_voltage_l1')|float(0)|round(1)
+              }} V
+            icon: mdi:lightning-bolt
+            icon_color: >-
+              {% set v = states('sensor.landis_test_node_voltage_l1')|float(0)
+              %} {{ 'red' if (v < 207 or v > 253) else ('orange' if (v < 220 or
+              v > 240) else 'blue') }}
+            tap_action:
+              action: more-info
+            card_mod:
+              style:
+                .: |
+                  :host {
+                    overflow: visible !important;
+                  }
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+          - type: custom:mushroom-template-card
+            entity: sensor.landis_test_node_current_l1
+            primary: Current
+            secondary: >-
+              {{ states('sensor.landis_test_node_current_l1')|float(0)|round(2)
+              }} A
+            icon: mdi:current-ac
+            icon_color: >-
+              {% set c = states('sensor.landis_test_node_current_l1')|float(0)
+              %} {{ 'red' if c >= 36 else ('orange' if c >= 28 else 'blue') }}
+            tap_action:
+              action: more-info
+            card_mod:
+              style:
+                .: |
+                  :host {
+                    overflow: visible !important;
+                  }
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+          - type: custom:mushroom-template-card
+            entity: sensor.landis_test_node_frequency
+            primary: Frequency
+            secondary: >-
+              {{ states('sensor.landis_test_node_frequency')|float(0)|round(1)
+              }} Hz
+            icon: mdi:sine-wave
+            icon_color: >-
+              {% set f = states('sensor.landis_test_node_frequency')|float(0) %}
+              {{ 'red' if (f < 49.0 or f > 51.0) else ('orange' if (f < 49.5 or
+              f > 50.5) else 'blue') }}
+            tap_action:
+              action: more-info
+            card_mod:
+              style:
+                .: |
+                  :host {
+                    overflow: visible !important;
+                  }
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+          - type: custom:mushroom-template-card
+            entity: sensor.landis_test_node_power_factor
+            primary: Power Factor
+            secondary: >-
+              {{
+              states('sensor.landis_test_node_power_factor')|float(1)|round(3)
+              }}
+            icon: mdi:angle-acute
+            icon_color: >-
+              {% set pf =
+              states('sensor.landis_test_node_power_factor')|float(1) | abs %}
+              {{ 'red' if pf < 0.85 else ('orange' if pf < 0.95 else 'blue') }}
+            tap_action:
+              action: more-info
+            card_mod:
+              style:
+                .: |
+                  :host {
+                    overflow: visible !important;
+                  }
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+          - type: tile
+            entity: sensor.landis_test_node_grid_energy_import_total
+            name: Total Energy Import
+            icon: mdi:counter
+            card_mod:
+              style:
+                .: |
+                  :host {
+                    overflow: visible !important;
+                  }
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+                ha-tile-info$: |
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+          - type: tile
+            entity: sensor.landis_test_node_grid_energy_export_total
+            name: Total Energy Export
+            icon: mdi:counter
+            card_mod:
+              style:
+                .: |
+                  :host {
+                    overflow: visible !important;
+                  }
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+                ha-tile-info$: |
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+          - type: tile
+            entity: sensor.landis_test_node_reactive_energy_import_total
+            name: Total Reactive Import
+            icon: mdi:database-export
+            card_mod:
+              style:
+                .: |
+                  :host {
+                    overflow: visible !important;
+                  }
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+                ha-tile-info$: |
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+          - type: tile
+            entity: sensor.landis_test_node_reactive_energy_export_total
+            name: Total Reactive Export
+            icon: mdi:database-import
+            card_mod:
+              style:
+                .: |
+                  :host {
+                    overflow: visible !important;
+                  }
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+                ha-tile-info$: |
+                  .primary {
+                    white-space: normal !important;
+                    line-height: 1.2 !important;
+                    overflow: visible !important;
+                    text-overflow: unset !important;
+                    overflow-wrap: anywhere !important;
+                  }
+                  .info {
+                    overflow: visible !important;
+                  }
+          - type: custom:mushroom-template-card
+            entity: sensor.eac_period_cost_estimate
+            primary: Cost This Period
+            secondary: >-
+              €{{ states('sensor.eac_period_cost_estimate') }} so far · {{
+              states('sensor.eac_period_days_remaining')|round(0)|int }}d left ·
+              proj. €{{ states('sensor.eac_period_projected_cost') }}
+            icon: mdi:cash-multiple
+            icon_color: >-
+              {% set net = states('sensor.eac_period_net_kwh')|float(0) %} {{
+              'red' if net > 700 else ('orange' if net > 500 else 'blue') }}
+            tap_action:
+              action: more-info
