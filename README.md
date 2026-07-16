@@ -93,6 +93,30 @@ This repo does not include the ESPHome firmware/YAML for reading the meter
 itself — only the Home Assistant-side cost tracking and dashboard, which
 work with whatever smart-meter integration is already feeding entities into
 your HA instance.
+## Changelog
+
+### 2026-07-16
+- Fixed a race condition in `EAC Period Cost Estimate`: it previously read
+  its net/gross kWh from two intermediate template sensors, which could
+  transiently update out of sync and produce a nonsense spike (seen: a
+  jump to several hundred euros for under a second). It now computes
+  net/gross kWh directly from the raw meter sensors inline, removing the
+  extra hop.
+
+### 2026-07-05
+- Fixed `EAC Period Days Elapsed` reporting `unknown` due to subtracting
+  a timezone-naive date from Home Assistant's timezone-aware `now()`.
+  Now compares `.date()` on both sides.
+- Fixed the derived period start date being off by one day — the meter
+  reading that ends one billing period is the same reading that starts
+  the next, so no `+1 day` offset is needed.
+- Corrected the assumed billing cycle length from ~61 days to a fixed
+  63 days (9 weeks), based on confirming the reading route always lands
+  on the same weekday.
+
+### 2026-07-04
+- Initial release: cost tracker package and dashboard view.
+
 
 ## License
 
