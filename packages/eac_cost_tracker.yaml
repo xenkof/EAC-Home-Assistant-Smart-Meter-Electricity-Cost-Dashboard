@@ -14,32 +14,17 @@
 # Developer Tools -> YAML -> reload, no restart needed).
 #
 # -----------------------------------------------------------------------------
-# REQUIRED: adjust the two sensor entity IDs below to match YOUR meter
-# integration before first use. This package was built against a
-# Landis+Gyr E450 read via ESPHome, exposing:
-#   sensor.<your_device_name>_grid_energy_import_total
-#   sensor.<your_device_name>_grid_energy_export_total
-# Search-and-replace "landis_test_node" throughout this file with your own
-# device's entity prefix (find it under Settings -> Devices & Services ->
-# Entities). If you're on a different meter/integration entirely, just point
-# the two energy sensors below at whatever cumulative import/export kWh
-# entities you have.
-# -----------------------------------------------------------------------------
-#
-# WORKFLOW EACH CYCLE (whenever a new bill arrives from your provider):
+# WORKFLOW EACH CYCLE (~every 61 days, when a new bill email arrives):
 #   1. Set "EAC Last Bill End Date" to the period end date printed on the
-#      new bill. The automation below auto-derives the estimated end date
-#      of the next period (see the comment on that automation — the
-#      default assumes a 63-day cycle; change the "timedelta(days=63)"
-#      below if your provider's billing cycle length differs).
+#      new bill (e.g. 25/05/2026). The automation below auto-derives the
+#      new period's start (that date + 1 day) and an estimated end date
+#      (+62 days -> a 61-day span), so you never do the date math by hand.
 #   2. Set "EAC Period Start Import kWh" / "EAC Period Start Export kWh" to
-#      the bill's own latest cumulative meter readings.
-#   3. Update the 8 rate/fee values below to match the new bill's breakdown
-#      (see docs/RATES_EXAMPLE.md in this repo for where to find each of
-#      these on a typical EAC bill, with sample — not real — numbers).
+#      the bill's own "Τελευταία" (latest) meter readings.
+#   3. Update the 8 rate values to match the new bill's breakdown.
 # All of these remain editable live from any dashboard card or Developer
 # Tools -> States, exactly like UI-created helpers — only their initial
-# setup (bounds, icon, name) lives here in version-controlled YAML.
+# setup (bounds, icon, name) now lives here in version-controlled YAML.
 # =============================================================================
 
 input_datetime:
@@ -60,7 +45,6 @@ input_number:
     min: 0
     max: 100000
     step: 0.1
-    mode: box
     unit_of_measurement: kWh
     icon: mdi:transmission-tower-import
   eac_period_start_export_kwh:
@@ -68,7 +52,6 @@ input_number:
     min: 0
     max: 100000
     step: 0.1
-    mode: box
     unit_of_measurement: kWh
     icon: mdi:transmission-tower-export
 
@@ -141,9 +124,11 @@ automation:
   - alias: "EAC - Derive Next Period End Date"
     description: >-
       When you set the last bill's end date, auto-calculates the estimated
-      end date for the new period. Assumes a fixed billing cycle length
-      (default: 63 days — change the timedelta below to match your own
-      provider's cycle, e.g. 60 for a strict two-month cycle).
+      end date for the new period. Your meter reading route runs on a fixed
+      9-week (63-day) cycle, always the same weekday (confirmed: both this
+      bill's start and end dates are Mondays) — the reading that ends one
+      period is the same reading that starts the next, so estimated end =
+      last bill end date + 63 days.
     trigger:
       - platform: state
         entity_id: input_datetime.eac_last_bill_end_date
@@ -197,8 +182,12 @@ template:
         state_class: measurement
         icon: mdi:cash-multiple
         state: >-
-          {% set net = states('sensor.eac_period_net_kwh') | float(0) %}
-          {% set gross = states('sensor.eac_period_gross_import_kwh') | float(0) %}
+          {% set import_now = states('sensor.landis_test_node_grid_energy_import_total') | float(0) %}
+          {% set export_now = states('sensor.landis_test_node_grid_energy_export_total') | float(0) %}
+          {% set import_start = states('input_number.eac_period_start_import_kwh') | float(0) %}
+          {% set export_start = states('input_number.eac_period_start_export_kwh') | float(0) %}
+          {% set net = (import_now - import_start) - (export_now - export_start) %}
+          {% set gross = import_now - import_start %}
           {% set gen_rate = states('input_number.eac_generation_rate') | float(0) %}
           {% set net_rate = states('input_number.eac_network_rate') | float(0) %}
           {% set fuel_rate = states('input_number.eac_fuel_adjustment_rate') | float(0) %}
@@ -264,9 +253,8 @@ template:
           {% endif %}
 
 # -----------------------------------------------------------------------------
-# Optional dashboard tile (mushroom-template-card) — paste into your
-# dashboard YAML, not this package. See dashboard/eac_dashboard_view.yaml
-# in this repo for a full working view that includes this tile.
+# Optional dashboard tile (mushroom-template-card, same pattern as your
+# Meter Statistics tiles) — paste into your dashboard YAML, not this package.
 # -----------------------------------------------------------------------------
 #
 #          - type: custom:mushroom-template-card
@@ -283,25 +271,21 @@ template:
 #            tap_action:
 #              action: more-info
 #
-# The 500/700 kWh icon-color thresholds above are just starting placeholders —
-# tune them to your own household's typical bi-monthly consumption once
-# you've watched a full billing cycle go by.
+# Icon color thresholds are placeholders (your bill notes 505 kWh as the
+# 2025 bi-monthly average) — revisit once you've watched a full cycle.
 #
 # -----------------------------------------------------------------------------
-# FIRST-TIME SETUP — after adding this package, go to Developer Tools ->
-# States (or a dashboard card) and fill in these helpers using YOUR most
-# recent bill. See docs/RATES_EXAMPLE.md for a worked example with sample
-# (non-real) numbers showing where each value comes from on a typical bill:
-#
-#   EAC Last Bill End Date:        <date printed on your latest bill>
-#   EAC Period Start Import kWh:   <"latest" cumulative import reading on bill>
-#   EAC Period Start Export kWh:   <"latest" cumulative export reading on bill>
-#   EAC Generation Rate:           <EUR/kWh from bill>
-#   EAC Network Rate:              <EUR/kWh from bill>
-#   EAC Fuel Adjustment Rate:      <EUR/kWh from bill>
-#   EAC PSO Rate:                  <EUR/kWh from bill>
-#   EAC RES Fund Rate:             <EUR/kWh from bill>
-#   EAC Meter Mgmt Fee:            <flat EUR fee from bill>
-#   EAC Supply Fee:                <flat EUR fee from bill>
-#   EAC VAT Rate:                  <% from bill>
+# After first setting up EAC Last Bill End Date / Period Start Import kWh /
+# Period Start Export kWh / the 8 rate values with THIS bill's numbers:
+#   EAC Last Bill End Date:        2026-05-25
+#   EAC Period Start Import kWh:   6162
+#   EAC Period Start Export kWh:   2198
+#   EAC Generation Rate:           0.1789
+#   EAC Network Rate:              0.0393
+#   EAC Fuel Adjustment Rate:      0.023796
+#   EAC PSO Rate:                  0.00051
+#   EAC RES Fund Rate:             0.005
+#   EAC Meter Mgmt Fee:            0.94
+#   EAC Supply Fee:                8.00
+#   EAC VAT Rate:                  5
 # -----------------------------------------------------------------------------
