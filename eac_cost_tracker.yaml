@@ -1,0 +1,291 @@
+# =============================================================================
+# EAC Bi-Monthly Cost Tracker — Home Assistant Package
+# =============================================================================
+# Drop this file at: config/packages/eac_cost_tracker.yaml
+#
+# One-time setup, if not already enabled, in configuration.yaml:
+#
+#   homeassistant:
+#     packages: !include_dir_named packages
+#
+# Then Settings -> System -> Restart to pick up the new packages directory
+# (only needed once, or whenever you add a NEW package file — editing an
+# already-loaded package's automation/template content is reloadable via
+# Developer Tools -> YAML -> reload, no restart needed).
+#
+# -----------------------------------------------------------------------------
+# WORKFLOW EACH CYCLE (~every 61 days, when a new bill email arrives):
+#   1. Set "EAC Last Bill End Date" to the period end date printed on the
+#      new bill (e.g. 25/05/2026). The automation below auto-derives the
+#      new period's start (that date + 1 day) and an estimated end date
+#      (+62 days -> a 61-day span), so you never do the date math by hand.
+#   2. Set "EAC Period Start Import kWh" / "EAC Period Start Export kWh" to
+#      the bill's own "Τελευταία" (latest) meter readings.
+#   3. Update the 8 rate values to match the new bill's breakdown.
+# All of these remain editable live from any dashboard card or Developer
+# Tools -> States, exactly like UI-created helpers — only their initial
+# setup (bounds, icon, name) now lives here in version-controlled YAML.
+# =============================================================================
+
+input_datetime:
+  eac_last_bill_end_date:
+    name: EAC Last Bill End Date
+    has_date: true
+    has_time: false
+    icon: mdi:calendar-check
+  eac_period_end_date_estimated:
+    name: EAC Period End Date Estimated
+    has_date: true
+    has_time: false
+    icon: mdi:calendar-question
+
+input_number:
+  eac_period_start_import_kwh:
+    name: EAC Period Start Import kWh
+    min: 0
+    max: 100000
+    step: 0.1
+    unit_of_measurement: kWh
+    icon: mdi:transmission-tower-import
+  eac_period_start_export_kwh:
+    name: EAC Period Start Export kWh
+    min: 0
+    max: 100000
+    step: 0.1
+    unit_of_measurement: kWh
+    icon: mdi:transmission-tower-export
+
+  eac_generation_rate:
+    name: EAC Generation Rate
+    min: 0
+    max: 1
+    step: 0.000001
+    mode: box
+    unit_of_measurement: EUR/kWh
+    icon: mdi:cash
+  eac_network_rate:
+    name: EAC Network Rate
+    min: 0
+    max: 1
+    step: 0.000001
+    mode: box
+    unit_of_measurement: EUR/kWh
+    icon: mdi:cash
+  eac_fuel_adjustment_rate:
+    name: EAC Fuel Adjustment Rate
+    min: 0
+    max: 1
+    step: 0.000001
+    mode: box
+    unit_of_measurement: EUR/kWh
+    icon: mdi:cash
+  eac_pso_rate:
+    name: EAC PSO Rate
+    min: 0
+    max: 1
+    step: 0.000001
+    mode: box
+    unit_of_measurement: EUR/kWh
+    icon: mdi:cash
+  eac_res_fund_rate:
+    name: EAC RES Fund Rate
+    min: 0
+    max: 1
+    step: 0.000001
+    mode: box
+    unit_of_measurement: EUR/kWh
+    icon: mdi:cash
+  eac_meter_mgmt_fee:
+    name: EAC Meter Mgmt Fee
+    min: 0
+    max: 100
+    step: 0.01
+    mode: box
+    unit_of_measurement: EUR
+    icon: mdi:cash
+  eac_supply_fee:
+    name: EAC Supply Fee
+    min: 0
+    max: 100
+    step: 0.01
+    mode: box
+    unit_of_measurement: EUR
+    icon: mdi:cash
+  eac_vat_rate:
+    name: EAC VAT Rate
+    min: 0
+    max: 100
+    step: 0.1
+    mode: box
+    unit_of_measurement: "%"
+    icon: mdi:cash-percent
+
+automation:
+  - alias: "EAC - Derive Next Period End Date"
+    description: >-
+      When you set the last bill's end date, auto-calculates the estimated
+      end date for the new period. Your meter reading route runs on a fixed
+      9-week (63-day) cycle, always the same weekday (confirmed: both this
+      bill's start and end dates are Mondays) — the reading that ends one
+      period is the same reading that starts the next, so estimated end =
+      last bill end date + 63 days.
+    trigger:
+      - platform: state
+        entity_id: input_datetime.eac_last_bill_end_date
+    action:
+      - service: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.eac_period_end_date_estimated
+        data:
+          date: >-
+            {{ (as_datetime(trigger.to_state.state) + timedelta(days=63)).strftime('%Y-%m-%d') }}
+
+template:
+  - sensor:
+      - name: "EAC Period Start Date"
+        unique_id: eac_period_start_date_calc
+        icon: mdi:calendar-start
+        state: >-
+          {% set end = states('input_datetime.eac_last_bill_end_date') %}
+          {% if end not in ['unknown','unavailable',''] %}
+            {{ end }}
+          {% else %}
+            unknown
+          {% endif %}
+
+      - name: "EAC Period Net kWh"
+        unique_id: eac_period_net_kwh
+        unit_of_measurement: "kWh"
+        state_class: measurement
+        icon: mdi:transmission-tower-export
+        state: >-
+          {% set import_now = states('sensor.landis_test_node_grid_energy_import_total') | float(0) %}
+          {% set export_now = states('sensor.landis_test_node_grid_energy_export_total') | float(0) %}
+          {% set import_start = states('input_number.eac_period_start_import_kwh') | float(0) %}
+          {% set export_start = states('input_number.eac_period_start_export_kwh') | float(0) %}
+          {% set net = (import_now - import_start) - (export_now - export_start) %}
+          {{ net | round(2) }}
+
+      - name: "EAC Period Gross Import kWh"
+        unique_id: eac_period_gross_import_kwh
+        unit_of_measurement: "kWh"
+        state_class: measurement
+        icon: mdi:transmission-tower-import
+        state: >-
+          {% set import_now = states('sensor.landis_test_node_grid_energy_import_total') | float(0) %}
+          {% set import_start = states('input_number.eac_period_start_import_kwh') | float(0) %}
+          {{ (import_now - import_start) | round(2) }}
+
+      - name: "EAC Period Cost Estimate"
+        unique_id: eac_period_cost_estimate
+        unit_of_measurement: "EUR"
+        state_class: measurement
+        icon: mdi:cash-multiple
+        state: >-
+          {% set import_now = states('sensor.landis_test_node_grid_energy_import_total') | float(0) %}
+          {% set export_now = states('sensor.landis_test_node_grid_energy_export_total') | float(0) %}
+          {% set import_start = states('input_number.eac_period_start_import_kwh') | float(0) %}
+          {% set export_start = states('input_number.eac_period_start_export_kwh') | float(0) %}
+          {% set net = (import_now - import_start) - (export_now - export_start) %}
+          {% set gross = import_now - import_start %}
+          {% set gen_rate = states('input_number.eac_generation_rate') | float(0) %}
+          {% set net_rate = states('input_number.eac_network_rate') | float(0) %}
+          {% set fuel_rate = states('input_number.eac_fuel_adjustment_rate') | float(0) %}
+          {% set pso_rate = states('input_number.eac_pso_rate') | float(0) %}
+          {% set res_rate = states('input_number.eac_res_fund_rate') | float(0) %}
+          {% set meter_fee = states('input_number.eac_meter_mgmt_fee') | float(0) %}
+          {% set supply_fee = states('input_number.eac_supply_fee') | float(0) %}
+          {% set vat_pct = states('input_number.eac_vat_rate') | float(0) %}
+          {% set subtotal = (net * gen_rate) + (gross * net_rate) + (net * fuel_rate) + (gross * pso_rate) + (net * res_rate) + meter_fee + supply_fee %}
+          {% set total = subtotal * (1 + vat_pct / 100) %}
+          {{ total | round(2) }}
+
+      - name: "EAC Period Days Elapsed"
+        unique_id: eac_period_days_elapsed
+        unit_of_measurement: "d"
+        state_class: measurement
+        icon: mdi:calendar-clock
+        state: >-
+          {% set start = states('sensor.eac_period_start_date') %}
+          {% if start not in ['unknown','unavailable',''] %}
+            {{ (now().date() - as_datetime(start).date()).days }}
+          {% else %}
+            0
+          {% endif %}
+
+      - name: "EAC Period Total Days"
+        unique_id: eac_period_total_days
+        unit_of_measurement: "d"
+        state_class: measurement
+        icon: mdi:calendar-range
+        state: >-
+          {% set start = states('sensor.eac_period_start_date') %}
+          {% set end = states('input_datetime.eac_period_end_date_estimated') %}
+          {% if start not in ['unknown','unavailable',''] and end not in ['unknown','unavailable',''] %}
+            {{ ((as_datetime(end) - as_datetime(start)).total_seconds() / 86400) | round(0) | int }}
+          {% else %}
+             63
+          {% endif %}
+
+      - name: "EAC Period Days Remaining"
+        unique_id: eac_period_days_remaining
+        unit_of_measurement: "d"
+        state_class: measurement
+        icon: mdi:calendar-end
+        state: >-
+          {% set total = states('sensor.eac_period_total_days') | float(63) %}
+          {% set elapsed = states('sensor.eac_period_days_elapsed') | float(0) %}
+          {{ [(total - elapsed), 0] | max | round(1) }}
+
+      - name: "EAC Period Projected Cost"
+        unique_id: eac_period_projected_cost
+        unit_of_measurement: "EUR"
+        state_class: measurement
+        icon: mdi:cash-fast
+        state: >-
+          {% set cost = states('sensor.eac_period_cost_estimate') | float(0) %}
+          {% set days = states('sensor.eac_period_days_elapsed') | float(0) %}
+          {% set total_days = states('sensor.eac_period_total_days') | float(63) %}
+          {% if days > 1 %}
+            {{ (cost / days * total_days) | round(2) }}
+          {% else %}
+            {{ cost }}
+          {% endif %}
+
+# -----------------------------------------------------------------------------
+# Optional dashboard tile (mushroom-template-card, same pattern as your
+# Meter Statistics tiles) — paste into your dashboard YAML, not this package.
+# -----------------------------------------------------------------------------
+#
+#          - type: custom:mushroom-template-card
+#            entity: sensor.eac_period_cost_estimate
+#            primary: Cost This Period
+#            secondary: >-
+#              €{{ states('sensor.eac_period_cost_estimate') }} so far ·
+#              {{ states('sensor.eac_period_days_remaining')|round(0)|int }}d left ·
+#              proj. €{{ states('sensor.eac_period_projected_cost') }}
+#            icon: mdi:cash-multiple
+#            icon_color: >-
+#              {% set net = states('sensor.eac_period_net_kwh')|float(0) %}
+#              {{ 'red' if net > 700 else ('orange' if net > 500 else 'blue') }}
+#            tap_action:
+#              action: more-info
+#
+# Icon color thresholds are placeholders (your bill notes 505 kWh as the
+# 2025 bi-monthly average) — revisit once you've watched a full cycle.
+#
+# -----------------------------------------------------------------------------
+# After first setting up EAC Last Bill End Date / Period Start Import kWh /
+# Period Start Export kWh / the 8 rate values with THIS bill's numbers:
+#   EAC Last Bill End Date:        2026-05-25
+#   EAC Period Start Import kWh:   6162
+#   EAC Period Start Export kWh:   2198
+#   EAC Generation Rate:           0.1789
+#   EAC Network Rate:              0.0393
+#   EAC Fuel Adjustment Rate:      0.023796
+#   EAC PSO Rate:                  0.00051
+#   EAC RES Fund Rate:             0.005
+#   EAC Meter Mgmt Fee:            0.94
+#   EAC Supply Fee:                8.00
+#   EAC VAT Rate:                  5
+# -----------------------------------------------------------------------------
